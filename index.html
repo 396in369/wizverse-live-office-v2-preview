@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>WIZVERSE LIVE OFFICE V2</title>
+<style>
+:root{--ink:#2b2620;--mut:#8a7f70;--card:rgba(255,252,246,.92);--line:#e7dcc9;--acc:#0e9f8a;--warn:#e8a13a;--bad:#d9534f;--sim:#7b5cd6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;color:var(--ink);background:#f3ead9}
+#wrap{position:fixed;inset:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);z-index:5;flex-wrap:wrap}
+header h1{font-size:15px;margin:0;letter-spacing:.06em}
+header h1 small{color:var(--mut);font-weight:400;font-size:11px;margin-left:6px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:#fff}
+.dot{width:8px;height:8px;border-radius:50%;background:#bbb}
+.dot.live{background:var(--acc);box-shadow:0 0 0 3px rgba(14,159,138,.18)}
+.dot.ok{background:#57b368}.dot.stale{background:var(--warn)}.dot.dead{background:var(--bad)}.dot.unknown{background:#999}
+.sp{flex:1}
+#clock{font-variant-numeric:tabular-nums;font-size:12px;color:var(--mut)}
+.seg{display:flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:#fff}
+.seg button{border:0;background:transparent;padding:5px 12px;font-size:11px;font-weight:700;letter-spacing:.05em;cursor:pointer;color:var(--mut)}
+.seg button.on{background:var(--acc);color:#fff}
+.seg button.on.sim{background:var(--sim)}
+#stage{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:4;pointer-events:none}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px 9px;font-size:10.5px;line-height:1.45;backdrop-filter:blur(4px);max-width:62vw}
+.kpi b{font-size:15px}
+#tools{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:4}
+#tools button{width:36px;height:36px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px;cursor:pointer;color:var(--ink)}
+#fps{position:absolute;right:10px;bottom:8px;font-size:10px;color:var(--mut);z-index:4;background:var(--card);padding:2px 7px;border-radius:8px;border:1px solid var(--line)}
+#sheet{position:absolute;left:50%;bottom:12px;transform:translate(-50%,140%);transition:transform .25s ease;width:min(430px,calc(100% - 20px));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;z-index:6;box-shadow:0 12px 32px rgba(60,45,20,.18)}
+#sheet.open{transform:translate(-50%,0)}
+#sheet h2{margin:0 0 2px;font-size:16px}
+#sheet .role{color:var(--mut);font-size:12px}
+#sheet p{margin:8px 0 0;font-size:13px;line-height:1.6}
+#sheet .x{position:absolute;right:10px;top:8px;border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut)}
+nav{display:flex;background:var(--card);border-top:1px solid var(--line);z-index:5}
+nav button{flex:1;border:0;background:none;padding:10px 0 calc(10px + env(safe-area-inset-bottom));font-size:12px;font-weight:700;color:var(--mut);cursor:pointer}
+nav button.on{color:var(--acc);box-shadow:inset 0 2px 0 var(--acc)}
+#panel{position:absolute;inset:0;background:rgba(250,245,235,.97);z-index:7;overflow:auto;padding:16px;display:none}
+#panel.open{display:block}
+#panel h2{font-size:16px;margin:2px 0 12px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;font-size:13px}
+.row small{color:var(--mut)}
+.bar{height:8px;background:#eee2cc;border-radius:99px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.note{font-size:11px;color:var(--mut);line-height:1.7}
+</style>
+</head>
+<body>
+<div id="wrap">
+<header>
+  <h1>WIZVERSE LIVE OFFICE <small>V2 LIVE EVOLUTION</small></h1>
+  <span class="badge"><span class="dot unknown" id="fdot"></span><span id="ftext">接続確認中…</span></span>
+  <span class="sp"></span>
+  <span id="clock">--:--:-- JST</span>
+  <div class="seg" role="tablist">
+    <button id="mReal" class="on">REALITY</button>
+    <button id="mSim">SIMULATION</button>
+  </div>
+</header>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hud"></div>
+  <div id="tools">
+    <button id="zin" aria-label="拡大">＋</button>
+    <button id="zout" aria-label="縮小">－</button>
+    <button id="zreset" aria-label="表示リセット">⌂</button>
+  </div>
+  <div id="fps">-- fps</div>
+  <div id="sheet"><button class="x" id="sheetX">×</button><h2 id="shName"></h2><div class="role" id="shRole"></div><p id="shBody"></p></div>
+  <div id="panel"></div>
+</div>
+<nav>
+  <button data-tab="office" class="on">🏢 オフィス</button>
+  <button data-tab="work">📋 業務</button>
+  <button data-tab="org">👥 組織</button>
+  <button data-tab="biz">📈 経営</button>
+</nav>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$("cv"),ctx=cv.getContext("2d");
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);const r=cv.parentElement.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;}
+addEventListener("resize",resize);resize();
+
+/* ---------- data / live connection ---------- */
+let snap=null,lastOk=0,fetchState="unknown"; // unknown|ok|offline
+async function pull(){
+  try{
+    const r=await fetch("snapshot.json?t="+Date.now(),{cache:"no-store"});
+    if(!r.ok)throw new Error(r.status);
+    const j=await r.json();
+    if(!j||!j.loop||!j.captured_at)throw new Error("shape");
+    snap=j;lastOk=Date.now();fetchState="ok";applyStates();
+  }catch(e){fetchState=snap?"offline":"unknown";}
+  renderHud();freshness();
+}
+function ageMin(){return snap?(Date.now()-Date.parse(snap.captured_at))/60000:Infinity;}
+function freshness(){
+  const d=$("fdot"),t=$("ftext");
+  if(!snap){d.className="dot unknown";t.textContent="不明（データ未取得）";return;}
+  const cap=new Date(snap.captured_at);
+  const hm=cap.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tokyo"});
+  const a=ageMin();
+  if(fetchState==="offline"){d.className="dot dead";t.textContent="オフライン（"+hm+"取得のキャッシュ表示）";}
+  else if(a<2){d.className="dot live";t.textContent="LIVE・"+hm+"取得";}
+  else if(a<30){d.className="dot ok";t.textContent="正常・"+hm+"取得（"+Math.floor(a)+"分前）";}
+  else if(a<120){d.className="dot stale";t.textContent="遅延・"+hm+"取得（"+Math.floor(a)+"分前）";}
+  else{d.className="dot dead";t.textContent="古いキャッシュ・"+hm+"取得";}
+}
+setInterval(()=>{freshness();$("clock").textContent=new Date().toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo",hour12:false})+" JST";},1000);
+setInterval(pull,30000);pull();
+
+/* ---------- world ---------- */
+const ROOMS=[
+ {id:"CEO ROOM",jp:"CEO室",c:"#f7e3c2",icon:"👑"},
+ {id:"NOAH HQ",jp:"NOAH司令部",c:"#d9efe8",icon:"🧭"},
+ {id:"DEV",jp:"開発",c:"#dce8f7",icon:"💻"},
+ {id:"CREATIVE",jp:"制作",c:"#f6e0ec",icon:"🎨"},
+ {id:"RESEARCH",jp:"検証・調査",c:"#e6e2f4",icon:"🔎"},
+ {id:"WORLD GATE",jp:"世界ゲート",c:"#f3ecd2",icon:"🌐"},
+];
+const AGENTS=[
+ {id:"WALT",role:"CEO / Founder",room:0,color:"#e8873a",skin:"#f2c49b",hair:"#3a2c22",state:"decision",note:"承認待ちの最終判断者"},
+ {id:"NOAH",role:"実行統括（MUSE）",room:1,color:"#0e9f8a",skin:"#f2c49b",hair:"#20303a",state:"working",note:"業務の統括・制作・検証"},
+ {id:"CODEX",role:"Astra 制作",room:2,color:"#3a7bd5",skin:"#eebd93",hair:"#5a4632",state:"idle",note:"契約上限到達時は待機"},
+ {id:"AGY",role:"Gemini系 並列制作",room:3,color:"#c65b9e",skin:"#f2c49b",hair:"#2c2233",state:"working",note:"画像・映像・3D制作"},
+ {id:"DOT",role:"独立検証",room:4,color:"#7b5cd6",skin:"#eebd93",hair:"#444",state:"idle",note:"BRIDGEイベント購読待機"},
+ {id:"WIZ",role:"戦略・構想（ChatGPT）",room:5,color:"#c9a227",skin:"#f2c49b",hair:"#6b5636",state:"waiting",note:"BRIDGE送信元として観測"},
+];
+const STATE_JP={working:"作業中",decision:"判断待ち",waiting:"待機",idle:"待機・不明"};
+const STATE_C={working:"#0e9f8a",decision:"#e8a13a",waiting:"#c9a227",idle:"#9a9184"};
+AGENTS.forEach((a,i)=>{a.x=.3+.4*((i*37)%10)/10;a.y=.55;a.tx=a.x;a.ty=a.y;a.ph=Math.random()*6.28;a.wait=2+i;});
+function applyStates(){
+  if(!snap)return;const L=snap.loop;
+  AGENTS[0].state=L.approval_pending>0?"decision":"idle";
+  AGENTS[0].note="承認待ち "+L.approval_pending+"件の最終判断者";
+  AGENTS[1].state=L.in_progress>0?"working":"waiting";
+  AGENTS[1].note="実行中 "+L.in_progress+"件・本日 "+L.executed_today+"/"+L.caps_per_day+"件";
+  AGENTS[5].state=(snap.bridge.by_status.Pending||0)>0?"waiting":"idle";
+  AGENTS[5].note="BRIDGE Pending "+(snap.bridge.by_status.Pending||0)+"件";
+}
+function renderHud(){
+  if(!snap){$("hud").innerHTML='<div class="kpi">実データ未取得<br><small>架空表示はしません</small></div>';return;}
+  const L=snap.loop,B=snap.bridge;
+  $("hud").innerHTML=
+   '<div class="kpi">実行中 <b>'+L.in_progress+'</b>　承認待ち <b>'+L.approval_pending+'</b>　保留 <b>'+L.held+'</b></div>'+
+   '<div class="kpi">本日実行 <b>'+L.executed_today+'</b> / '+L.caps_per_day+'　BRIDGE Pending <b>'+(B.by_status.Pending||0)+'</b></div>';
+}
+
+/* ---------- layout / camera ---------- */
+let cam={s:1,x:0,y:0},mode="REALITY",simT=0;
+function grid(){return W<H?{cols:2,rows:3}:{cols:3,rows:2};}
+function roomRect(i){
+  const{cols,rows}=grid(),pad=14,gap=10;
+  const rw=(W-pad*2-gap*(cols-1))/cols,rh=(H-pad*2-gap*(rows-1))/rows;
+  const cx=i%cols,cy=Math.floor(i/cols);
+  return{x:pad+cx*(rw+gap),y:pad+cy*(rh+gap),w:rw,h:rh};
+}
+function toWorld(px,py){return{x:(px-W/2)/cam.s+W/2-cam.x,y:(py-H/2)/cam.s+H/2-cam.y};}
+
+/* ---------- drawing ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawRoom(r,room,t){
+  ctx.save();
+  ctx.shadowColor="rgba(90,65,30,.18)";ctx.shadowBlur=14;ctx.shadowOffsetY=5;
+  rr(r.x,r.y,r.w,r.h,16);ctx.fillStyle=room.c;ctx.fill();ctx.restore();
+  // wood floor lines
+  ctx.save();rr(r.x,r.y,r.w,r.h,16);ctx.clip();
+  ctx.strokeStyle="rgba(160,120,70,.16)";ctx.lineWidth=1;
+  for(let i=1;i<7;i++){ctx.beginPath();ctx.moveTo(r.x,r.y+r.h*i/7);ctx.lineTo(r.x+r.w,r.y+r.h*i/7);ctx.stroke();}
+  // window light
+  const g=ctx.createLinearGradient(r.x,r.y,r.x+r.w,r.y+r.h);
+  g.addColorStop(0,"rgba(255,255,255,.55)");g.addColorStop(.5,"rgba(255,255,255,0)");
+  ctx.fillStyle=g;ctx.fillRect(r.x,r.y,r.w,r.h);
+  // desk + plant + shelf
+  ctx.fillStyle="rgba(255,252,246,.92)";rr(r.x+r.w*.16,r.y+r.h*.7,r.w*.4,r.h*.1,6);ctx.fill();
+  ctx.strokeStyle="rgba(140,110,70,.35)";ctx.stroke();
+  ctx.fillStyle="#33404d";rr(r.x+r.w*.3,r.y+r.h*.56,r.w*.13,r.h*.13,3);ctx.fill();
+  ctx.fillStyle="#9fd8cb";rr(r.x+r.w*.315,r.y+r.h*.575,r.w*.1,r.h*.1,2);ctx.fill();
+  ctx.fillStyle="rgba(120,90,55,.55)";ctx.fillRect(r.x+r.w*.19,r.y+r.h*.8,r.w*.03,r.h*.09);ctx.fillRect(r.x+r.w*.5,r.y+r.h*.8,r.w*.03,r.h*.09);
+  ctx.fillStyle="#5da271";for(let i=0;i<5;i++){const px=r.x+r.w*.86,py=r.y+r.h*.8;ctx.beginPath();ctx.ellipse(px+Math.sin(i*2.2)*7,py-12-Math.cos(i*1.7)*7,5,11,i,0,6.29);ctx.fill();}
+  ctx.fillStyle="#b08954";ctx.fillRect(r.x+r.w*.82,r.y+r.h*.8,r.w*.08,r.h*.1);
+  if(room.id==="WORLD GATE"){const cx=r.x+r.w/2,cy=r.y+r.h*.42,rad=Math.min(r.w,r.h)*.26;
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(cx,cy,rad-i*7,t*.4+i,t*.4+i+4.4);ctx.strokeStyle="rgba(201,162,39,"+(0.75-i*.2)+")";ctx.lineWidth=3;ctx.stroke();}
+    ctx.beginPath();ctx.arc(cx,cy,4+Math.sin(t*2)*1.2,0,6.29);ctx.fillStyle="#ffe9a3";ctx.fill();}
+  ctx.restore();
+  ctx.fillStyle="rgba(43,38,32,.85)";ctx.font="700 12px sans-serif";ctx.textAlign="left";
+  ctx.fillText(room.icon+" "+room.id,r.x+12,r.y+20);
+  ctx.fillStyle="rgba(43,38,32,.5)";ctx.font="10px sans-serif";
+  ctx.fillText(room.jp,r.x+12,r.y+34);
+}
+function drawAgent(a,r,t,moving){
+  const x=r.x+a.x*r.w,y=r.y+a.y*r.h,bob=moving?Math.abs(Math.sin(t*9+a.ph))*3:Math.sin(t*1.8+a.ph)*1.2;
+  const s=Math.max(.75,Math.min(1.25,r.w/300));
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  ctx.beginPath();ctx.ellipse(0,16,13,4.5,0,0,6.29);ctx.fillStyle="rgba(70,50,25,.2)";ctx.fill();
+  ctx.translate(0,-bob);
+  // body
+  ctx.fillStyle=a.color;rr(-10,-2,20,19,8);ctx.fill();
+  // head
+  ctx.beginPath();ctx.arc(0,-13,10.5,0,6.29);ctx.fillStyle=a.skin;ctx.fill();
+  ctx.beginPath();ctx.arc(0,-16.5,10.5,Math.PI,6.29);ctx.fillStyle=a.hair;ctx.fill();
+  ctx.fillStyle="#2b2620";ctx.beginPath();ctx.arc(-3.6,-12,1.3,0,6.29);ctx.arc(3.6,-12,1.3,0,6.29);ctx.fill();
+  ctx.strokeStyle="#2b2620";ctx.lineWidth=1.1;ctx.beginPath();ctx.arc(0,-9.5,3,.25,Math.PI-.25);ctx.stroke();
+  // state bubble
+  const sym={working:"▶",decision:"!",waiting:"…",idle:"z"}[a.state];
+  ctx.beginPath();ctx.arc(15,-27,8.5,0,6.29);ctx.fillStyle="rgba(255,255,255,.95)";ctx.fill();
+  ctx.strokeStyle=STATE_C[a.state];ctx.lineWidth=1.6;ctx.stroke();
+  ctx.font="700 10px sans-serif";ctx.fillStyle=STATE_C[a.state];ctx.textAlign="center";ctx.fillText(sym,15,-23.5);
+  ctx.restore();
+  // name tag
+  ctx.font="700 11px sans-serif";const tw=ctx.measureText(a.id).width+16;
+  rr(x-tw/2,y+20*s,tw,16,8);ctx.fillStyle="rgba(255,252,246,.94)";ctx.fill();
+  ctx.strokeStyle=STATE_C[a.state];ctx.lineWidth=1.4;ctx.stroke();
+  ctx.fillStyle="#2b2620";ctx.textAlign="center";ctx.fillText(a.id,x,y+20*s+12);
+  a._px=x;a._py=y;a._pr=26*s;
+}
+let frames=0,fpsT=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const t=now/1000;frames++;
+  if(now-fpsT>1000){$("fps").textContent=frames+" fps";frames=0;fpsT=now;}
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  // backdrop: sky gradient by JST hour
+  const hr=+new Date().toLocaleString("en-US",{timeZone:"Asia/Tokyo",hour:"numeric",hour12:false});
+  const night=hr<6||hr>=19;
+  const g=ctx.createLinearGradient(0,0,0,H);
+  if(night){g.addColorStop(0,"#2e3350");g.addColorStop(1,"#4a4460");}
+  else{g.addColorStop(0,"#fdf6e3");g.addColorStop(1,"#f0e2c8");}
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.translate(W/2,H/2);ctx.scale(cam.s,cam.s);ctx.translate(-W/2+cam.x,-H/2+cam.y);
+  ROOMS.forEach((room,i)=>drawRoom(roomRect(i),room,t));
+  if(mode==="SIMULATION"){
+    simT+=1/60;const ph=(simT%16)/16;
+    ctx.save();ctx.font="700 12px sans-serif";ctx.textAlign="center";
+    ctx.fillStyle="rgba(123,92,214,.95)";
+    ctx.fillText("SIMULATION：仮想イベント再生中（実データ・指標は不変）",W/2,26);ctx.restore();
+    // virtual parcel CODEX -> NOAH HQ
+    const a=roomRect(2),b=roomRect(1);
+    const px=a.x+a.w/2+(b.x+b.w/2-a.x-a.w/2)*ph,py=a.y+a.h/2+(b.y+b.h/2-a.y-a.h/2)*ph-Math.sin(ph*Math.PI)*36;
+    ctx.font="20px sans-serif";ctx.textAlign="center";ctx.fillText("📦",px,py);
+  }
+  AGENTS.forEach(a=>{
+    const r=roomRect(a.room);
+    const dx=a.tx-a.x,dy=a.ty-a.y,d=Math.hypot(dx,dy);let moving=false;
+    if(d>.012){a.x+=dx/d*.0016;a.y+=dy/d*.0016;moving=true;}
+    else{a.wait-=1/60;if(a.wait<=0){a.wait=2.5+Math.random()*4;
+      a.tx=.22+Math.random()*.56;a.ty=a.state==="working"?.42+Math.random()*.12:.4+Math.random()*.24;}}
+    drawAgent(a,r,t,moving);
+  });
+}
+requestAnimationFrame(frame);
+
+/* ---------- interaction ---------- */
+let pointers=new Map(),dragMoved=0,lastPinch=0;
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});dragMoved=0;});
+cv.addEventListener("pointermove",e=>{
+  const p=pointers.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(pointers.size===1){cam.x+=dx/cam.s;cam.y+=dy/cam.s;dragMoved+=Math.abs(dx)+Math.abs(dy);}
+  else if(pointers.size===2){
+    const pts=[...pointers.values()];const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    if(lastPinch)cam.s=Math.max(.55,Math.min(2.6,cam.s*d/lastPinch));
+    lastPinch=d;dragMoved+=2;
+  }
+});
+function endPointer(e){
+  const wasTap=pointers.size===1&&dragMoved<7;
+  pointers.delete(e.pointerId);if(pointers.size<2)lastPinch=0;
+  if(!wasTap)return;
+  const r=cv.getBoundingClientRect(),w=toWorld(e.clientX-r.left,e.clientY-r.top);
+  const hit=AGENTS.find(a=>Math.hypot(a._px-w.x,a._py-w.y)<a._pr+8);
+  if(hit)return showAgent(hit);
+  const ri=ROOMS.findIndex((_,i)=>{const q=roomRect(i);return w.x>q.x&&w.x<q.x+q.w&&w.y>q.y&&w.y<q.y+q.h;});
+  if(ri>=0)showRoom(ri);else $("sheet").classList.remove("open");
+}
+cv.addEventListener("pointerup",endPointer);cv.addEventListener("pointercancel",endPointer);
+cv.addEventListener("wheel",e=>{e.preventDefault();cam.s=Math.max(.55,Math.min(2.6,cam.s*(e.deltaY<0?1.1:.9)));},{passive:false});
+$("zin").onclick=()=>cam.s=Math.min(2.6,cam.s*1.2);
+$("zout").onclick=()=>cam.s=Math.max(.55,cam.s/1.2);
+$("zreset").onclick=()=>cam={s:1,x:0,y:0};
+function showAgent(a){
+  $("shName").textContent=a.id+"　"+STATE_JP[a.state];
+  $("shRole").textContent=a.role+"｜"+ROOMS[a.room].id;
+  $("shBody").textContent=a.note+"。位置・動作は状態に基づく演出で、実測位置ではありません。指令・承認の操作はこの画面にはありません。";
+  $("sheet").classList.add("open");
+}
+function showRoom(i){
+  const room=ROOMS[i],who=AGENTS.filter(a=>a.room===i).map(a=>a.id).join("、");
+  $("shName").textContent=room.icon+" "+room.id;
+  $("shRole").textContent=room.jp;
+  $("shBody").textContent="担当："+who+"。実状態は集計のみ表示し、生ログ・秘密・経営データは含みません。";
+  $("sheet").classList.add("open");
+}
+$("sheetX").onclick=()=>$("sheet").classList.remove("open");
+$("mReal").onclick=()=>setMode("REALITY");
+$("mSim").onclick=()=>setMode("SIMULATION");
+function setMode(m){mode=m;simT=0;
+  $("mReal").className=m==="REALITY"?"on":"";
+  $("mSim").className=m==="SIMULATION"?"on sim":"";}
+
+/* ---------- tabs / panels ---------- */
+const panel=$("panel");
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  const tab=b.dataset.tab;
+  if(tab==="office"){panel.classList.remove("open");return;}
+  panel.innerHTML=panelHtml(tab);panel.classList.add("open");
+});
+function panelHtml(tab){
+  if(!snap)return "<h2>実データ未取得</h2><p class='note'>snapshot.json を取得できませんでした。架空データは表示しません。内部では update_snapshot.py を実行してください。</p>";
+  const L=snap.loop,B=snap.bridge;
+  const cap=new Date(snap.captured_at).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"});
+  const tick=L.last_tick?new Date(L.last_tick).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"}):"不明";
+  if(tab==="work")return "<h2>📋 業務</h2>"+
+    row("実行中",L.in_progress+"件")+row("承認待ち",L.approval_pending+"件")+row("保留",L.held+"件")+
+    row("BRIDGE Pending",(B.by_status.Pending||0)+"件","集計対象 "+B.sampled+"件")+
+    row("送信元",Object.entries(B.by_sender).map(([k,v])=>k+" "+v).join(" / "))+
+    "<p class='note'>取得 "+cap+"（JST）・last_tick "+tick+"。30秒ごとに snapshot.json を再取得します。内部ライブ運用は update_snapshot.py --watch 30。指令・承認は既存の正規画面で行い、この画面は閲覧のみです。</p>";
+  if(tab==="org")return "<h2>👥 組織</h2>"+AGENTS.map(a=>
+    '<div class="row"><span><b>'+a.id+'</b> <small>'+a.role+'</small></span><span style="color:'+STATE_C[a.state]+'">'+STATE_JP[a.state]+'</span></div>').join("")+
+    "<p class='note'>状態は集計から導出した表示で、個人別の実測heartbeatではありません。</p>";
+  const pct=L.caps_per_day?Math.min(100,L.executed_today/L.caps_per_day*100):0;
+  return "<h2>📈 経営</h2>"+
+    '<div class="row"><span>本日実行</span><span><b>'+L.executed_today+'</b> / '+L.caps_per_day+'件</span></div>'+
+    '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+    row("稼働モード",L.mode||"不明")+row("承認待ち（判断キュー）",L.approval_pending+"件")+
+    row("データ取得",cap)+
+    "<p class='note'>売上・顧客等の経営データはこの画面に含めません（集計のみ）。鮮度は上部バッジで常時表示し、古いキャッシュを稼働と偽りません。</p>";
+}
+function row(k,v,sub){return '<div class="row"><span>'+k+(sub?' <small>'+sub+'</small>':"")+'</span><span><b>'+v+'</b></span></div>';}
+</script>
+</body>
+</html>

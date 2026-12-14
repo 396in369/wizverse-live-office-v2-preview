@@ -1,0 +1,24 @@
+{
+ "captured_at": "2026-12-15T01:16:44.070712+09:00",
+ "source": "CORE loop state + BRIDGE inbox (read-only, counts only)",
+ "loop": {
+  "last_tick": "2026-12-15T01:02:25.447086+09:00",
+  "mode": "production",
+  "in_progress": 1,
+  "approval_pending": 21,
+  "held": 4,
+  "caps_per_day": 250,
+  "executed_today": 0,
+  "date": "2026-12-15"
+ },
+ "bridge": {
+  "sampled": 12,
+  "by_status": {
+   "Pending": 12
+  },
+  "by_sender": {
+   "ChatGPT": 11,
+   "DOT": 1
+  }
+ }
+}
