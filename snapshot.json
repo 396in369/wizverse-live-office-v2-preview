@@ -1,8 +1,8 @@
 {
- "captured_at": "2026-12-15T01:16:44.070712+09:00",
+ "captured_at": "2026-12-15T01:44:30.025177+09:00",
  "source": "CORE loop state + BRIDGE inbox (read-only, counts only)",
  "loop": {
-  "last_tick": "2026-12-15T01:02:25.447086+09:00",
+  "last_tick": "2026-12-15T01:32:22.429090+09:00",
   "mode": "production",
   "in_progress": 1,
   "approval_pending": 21,
@@ -12,12 +12,12 @@
   "date": "2026-12-15"
  },
  "bridge": {
-  "sampled": 12,
+  "sampled": 11,
   "by_status": {
-   "Pending": 12
+   "Pending": 11
   },
   "by_sender": {
-   "ChatGPT": 11,
+   "ChatGPT": 10,
    "DOT": 1
   }
  }
